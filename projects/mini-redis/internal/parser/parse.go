@@ -2,80 +2,76 @@ package parser
 
 import (
 	"bufio"
+	"io"
 	"strconv"
 
-	"miniredis/internal/command"
 	"miniredis/internal/resp"
 )
 
-// "*1\r\n$4\r\nPING\r\n"
-func ParseArray(r *bufio.Reader) ([]byte, error) {
-	b, err := r.ReadByte()
+func ParseArray(r *bufio.Reader) ([][]byte, error) {
+	if err := resp.ExpectByte(r, '*'); err != nil {
+		return nil, err
+	}
+
+	count, err := readLength(r)
 	if err != nil {
 		return nil, err
 	}
 
-	if b != '*' {
+	if count < 0 {
 		return nil, resp.ErrSyntaxError
 	}
 
-	b, err = r.ReadByte()
-	if err != nil {
-		return nil, err
+	values := make([][]byte, 0, count)
+
+	for range count {
+		value, err := ParseBulkString(r)
+		if err != nil {
+			return nil, err
+		}
+
+		values = append(values, value)
 	}
 
-	count, err := strconv.Atoi(string(b))
-	if err != nil {
-		return nil, err
-	}
-
-	_, err = r.Discard(2)
-	if err != nil {
-		return nil, err
-	}
-
-	return ParseBulkString(r, count)
+	return values, nil
 }
 
-func ParseBulkString(r *bufio.Reader, argCount int) ([]byte, error) {
-	b, err := r.ReadByte()
+func ParseBulkString(r *bufio.Reader) ([]byte, error) {
+	if err := resp.ExpectByte(r, '$'); err != nil {
+		return nil, err
+	}
+
+	length, err := readLength(r)
 	if err != nil {
 		return nil, err
 	}
 
-	if b != '$' {
+	if length < 0 {
 		return nil, resp.ErrSyntaxError
 	}
 
-	b, err = r.ReadByte()
-	if err != nil {
+	buf := make([]byte, length)
+
+	if _, err := io.ReadFull(r, buf); err != nil {
 		return nil, err
 	}
 
-	count, err := strconv.Atoi(string(b))
-	if err != nil {
+	if err := resp.ReadCRLF(r); err != nil {
 		return nil, err
 	}
 
-	_, err = r.Discard(2)
+	return buf, nil
+}
+
+func readLength(r *bufio.Reader) (int, error) {
+	line, err := r.ReadSlice('\n')
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 
-	cmd, err := r.Peek(count)
-	if err != nil {
-		return nil, err
+	if len(line) < 2 || line[len(line)-2] != '\r' {
+		return 0, resp.ErrSyntaxError
 	}
 
-	c, err := command.New(cmd)
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := c.Parse(r, argCount)
-	if err != nil {
-		return nil, err
-	}
-
-	return c.Execute(data)
+	return strconv.Atoi(string(line[:len(line)-2]))
 }

@@ -2,69 +2,45 @@ package command
 
 import (
 	"bufio"
-	"bytes"
 
+	"miniredis/internal/parser"
 	"miniredis/internal/resp"
 	"miniredis/internal/utils"
 )
 
-type Command interface {
-	Parse(r *bufio.Reader, argCount int) (any, error)
-	Execute(data any) ([]byte, error)
+var commands = map[string]Command{
+	"PING": PingCommand{},
+	"ECHO": EchoCommand{},
 }
 
-func New(cmd []byte) (Command, error) {
-	switch string(cmd) {
-	case "PING":
-		return PingCommand{}, nil
-	case "ECHO":
-		return EchoCommand{}, nil
-	case "SET":
-		return SetCommand{}, nil
-	case "GET":
-		return GetCommand{}, nil
-	case "DEL":
-		return DelCommand{}, nil
-	case "SELECT":
-		return SelectCommand{}, nil
-	case "QUIT":
-		return QuitCommand{}, nil
-	case "EXISTS":
-		return ExistsCommand{}, nil
+type Command interface {
+	Execute(args [][]byte) ([]byte, error)
+}
 
-	default:
+func Dispatch(r *bufio.Reader) ([]byte, error) {
+	values, err := parser.ParseArray(r)
+	if err != nil {
+		return nil, err
+	}
+	if len(values) == 0 {
+		return nil, resp.ErrSyntaxError
+	}
+
+	// TODO(fcasibu): case-insensitive?
+	command := values[0]
+	cmd, exists := commands[string(command)]
+	if !exists {
 		return nil, resp.ErrUnknownCommand
 	}
+
+	return cmd.Execute(values[1:])
 }
 
 type PingCommand struct{}
 
-// bool
-func (PingCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	// TODO(fcasibu): better validation?
-	buf := make([]byte, 4)
-	consumed, err := r.Read(buf)
-	if err != nil {
-		return nil, err
-	}
-
-	if consumed != 4 || !bytes.Equal(buf, []byte("PING")) {
-		return false, resp.ErrSyntaxError
-	}
-
-	// CRLF
-	_, err = r.Discard(2)
-	if err != nil {
-		return false, resp.ErrSyntaxError
-	}
-
-	return true, nil
-}
-
-func (PingCommand) Execute(data any) ([]byte, error) {
-	ok := data.(bool)
-	if !ok {
-		return resp.ErrorData("syntax error")
+func (PingCommand) Execute(args [][]byte) ([]byte, error) {
+	if len(args) != 0 {
+		return resp.ErrorData("wrong number of arguments for 'ping'")
 	}
 
 	return resp.SimpleStringData("PONG")
@@ -72,82 +48,46 @@ func (PingCommand) Execute(data any) ([]byte, error) {
 
 type EchoCommand struct{}
 
-func (EchoCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (EchoCommand) Execute(data any) ([]byte, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-type (
-	SetCommand struct{}
-	SetData    struct {
-		key   []byte
-		value []byte
+func (EchoCommand) Execute(args [][]byte) ([]byte, error) {
+	if len(args) != 1 {
+		return resp.ErrorData("wrong number of arugments for 'echo'")
 	}
-)
 
-// SetData
-func (SetCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
+	return resp.BulkStringData(args[0])
 }
 
-func (SetCommand) Execute(data any) ([]byte, error) {
+type SetCommand struct{}
+
+func (SetCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type GetCommand struct{}
 
-// []byte
-func (GetCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (GetCommand) Execute(data any) ([]byte, error) {
+func (GetCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type DelCommand struct{}
 
-// [][]byte
-func (DelCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (DelCommand) Execute(data any) ([]byte, error) {
+func (DelCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type SelectCommand struct{}
 
-// []byte
-func (SelectCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (SelectCommand) Execute(data any) ([]byte, error) {
+func (SelectCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type QuitCommand struct{}
 
-// bool
-func (QuitCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (QuitCommand) Execute(data any) ([]byte, error) {
+func (QuitCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type ExistsCommand struct{}
 
-// []byte
-func (ExistsCommand) Parse(r *bufio.Reader, argCount int) (any, error) {
-	panic(utils.Todo("not yet implemented"))
-}
-
-func (ExistsCommand) Execute(data any) ([]byte, error) {
+func (ExistsCommand) Execute(args [][]byte) ([]byte, error) {
 	panic(utils.Todo("not yet implemented"))
 }

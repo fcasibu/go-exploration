@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"net"
 	"sync"
 
-	"miniredis/internal/parser"
+	"miniredis/internal/command"
+	"miniredis/internal/resp"
 	"miniredis/internal/utils"
 )
 
@@ -72,18 +74,18 @@ func handleConnection(conn net.Conn) {
 	defer conn.Close()
 
 	reader := bufio.NewReader(conn)
-	output, err := parseMessage(reader)
+	output, err := command.Dispatch(reader)
 	if err != nil {
-		panic(err)
+		switch {
+		case errors.Is(err, resp.ErrInvalidArgCount), errors.Is(err, resp.ErrUnknownCommand), errors.Is(err, resp.ErrSyntaxError):
+			return
+		default:
+			panic(err)
+		}
 	}
 
 	_, err = conn.Write(output)
 	if err != nil {
 		panic(err)
 	}
-}
-
-// "*1\r\n$4\r\nPING\r\n"
-func parseMessage(r *bufio.Reader) ([]byte, error) {
-	return parser.ParseArray(r)
 }
