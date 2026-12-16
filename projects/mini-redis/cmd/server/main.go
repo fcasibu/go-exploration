@@ -2,8 +2,6 @@ package main
 
 import (
 	"bufio"
-	"errors"
-	"io"
 	"net"
 
 	"miniredis/internal/command"
@@ -29,10 +27,6 @@ func handleConnection(server *server.Server, conn net.Conn) {
 	for {
 		output, closeConn, err := command.Dispatch(server, reader)
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return
-			}
-
 			return
 		}
 

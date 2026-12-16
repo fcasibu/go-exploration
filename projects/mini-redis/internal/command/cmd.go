@@ -11,18 +11,16 @@ import (
 	"miniredis/internal/server"
 )
 
-var commands = map[string]Command{
-	"PING":   PingCommand{},
-	"ECHO":   EchoCommand{},
-	"SET":    SetCommand{},
-	"GET":    GetCommand{},
-	"DEL":    DelCommand{},
-	"QUIT":   QuitCommand{},
-	"EXISTS": ExistsCommand{},
-}
+type handler func(srv *server.Server, args [][]byte) resp.RespValue
 
-type Command interface {
-	Execute(srv *server.Server, args [][]byte) resp.RespValue
+var commands = map[string]handler{
+	"PING":   ping,
+	"ECHO":   echo,
+	"SET":    set,
+	"GET":    get,
+	"DEL":    del,
+	"QUIT":   quit,
+	"EXISTS": exists,
 }
 
 func Dispatch(srv *server.Server, r *bufio.Reader) (resp.RespValue, bool, error) {
@@ -40,17 +38,15 @@ func Dispatch(srv *server.Server, r *bufio.Reader) (resp.RespValue, bool, error)
 	}
 
 	name := strings.ToUpper(string(values[0]))
-	cmd, exists := commands[name]
-	if !exists {
+	cmd, ok := commands[name]
+	if !ok {
 		return resp.ErrorData(fmt.Sprintf("unknown command '%s'", values[0])), false, nil
 	}
 
-	return cmd.Execute(srv, values[1:]), name == "QUIT", nil
+	return cmd(srv, values[1:]), name == "QUIT", nil
 }
 
-type PingCommand struct{}
-
-func (PingCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func ping(srv *server.Server, args [][]byte) resp.RespValue {
 	if len(args) > 1 {
 		return resp.ErrorData("wrong number of arguments for 'ping'")
 	}
@@ -62,9 +58,7 @@ func (PingCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
 	return resp.BulkStringData(args[0])
 }
 
-type EchoCommand struct{}
-
-func (EchoCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func echo(srv *server.Server, args [][]byte) resp.RespValue {
 	if len(args) != 1 {
 		return resp.ErrorData("wrong number of arguments for 'echo'")
 	}
@@ -72,9 +66,7 @@ func (EchoCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
 	return resp.BulkStringData(args[0])
 }
 
-type SetCommand struct{}
-
-func (SetCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func set(srv *server.Server, args [][]byte) resp.RespValue {
 	// TODO(fcasibu): options
 	if len(args) < 2 {
 		return resp.ErrorData("wrong number of arguments for 'set'")
@@ -90,9 +82,7 @@ func (SetCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
 	return resp.Ok
 }
 
-type GetCommand struct{}
-
-func (GetCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func get(srv *server.Server, args [][]byte) resp.RespValue {
 	if len(args) != 1 {
 		return resp.ErrorData("wrong number of arguments for 'get'")
 	}
@@ -109,9 +99,7 @@ func (GetCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
 	return resp.BulkStringData(value)
 }
 
-type DelCommand struct{}
-
-func (DelCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func del(srv *server.Server, args [][]byte) resp.RespValue {
 	if len(args) < 1 {
 		return resp.ErrorData("wrong number of arguments for 'del'")
 	}
@@ -133,15 +121,11 @@ func (DelCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
 	return resp.IntegerData(count)
 }
 
-type QuitCommand struct{}
-
-func (QuitCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func quit(*server.Server, [][]byte) resp.RespValue {
 	return resp.Ok
 }
 
-type ExistsCommand struct{}
-
-func (ExistsCommand) Execute(srv *server.Server, args [][]byte) resp.RespValue {
+func exists(srv *server.Server, args [][]byte) resp.RespValue {
 	if len(args) < 1 {
 		return resp.ErrorData("wrong number of arguments for 'exists'")
 	}
