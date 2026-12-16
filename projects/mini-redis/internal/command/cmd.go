@@ -8,19 +8,22 @@ import (
 
 	"miniredis/internal/parser"
 	"miniredis/internal/resp"
+	"miniredis/internal/server"
 	"miniredis/internal/utils"
 )
 
 var commands = map[string]Command{
 	"PING": PingCommand{},
 	"ECHO": EchoCommand{},
+	"SET":  SetCommand{},
+	"GET":  GetCommand{},
 }
 
 type Command interface {
-	Execute(args [][]byte) resp.RespValue
+	Execute(server *server.Server, args [][]byte) resp.RespValue
 }
 
-func Dispatch(r *bufio.Reader) (resp.RespValue, error) {
+func Dispatch(server *server.Server, r *bufio.Reader) (resp.RespValue, error) {
 	values, err := parser.ParseArray(r)
 	if err != nil {
 		if errors.Is(err, resp.ErrSyntaxError) {
@@ -40,12 +43,12 @@ func Dispatch(r *bufio.Reader) (resp.RespValue, error) {
 		return resp.ErrorData(fmt.Sprintf("unknown command '%s'", string(command))), nil
 	}
 
-	return cmd.Execute(values[1:]), nil
+	return cmd.Execute(server, values[1:]), nil
 }
 
 type PingCommand struct{}
 
-func (PingCommand) Execute(args [][]byte) resp.RespValue {
+func (PingCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	if len(args) != 0 {
 		return resp.ErrorData("wrong number of arguments for 'ping'")
 	}
@@ -55,9 +58,9 @@ func (PingCommand) Execute(args [][]byte) resp.RespValue {
 
 type EchoCommand struct{}
 
-func (EchoCommand) Execute(args [][]byte) resp.RespValue {
+func (EchoCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	if len(args) != 1 {
-		return resp.ErrorData("wrong number of arugments for 'echo'")
+		return resp.ErrorData("wrong number of arguments for 'echo'")
 	}
 
 	return resp.BulkStringData(args[0])
@@ -65,36 +68,61 @@ func (EchoCommand) Execute(args [][]byte) resp.RespValue {
 
 type SetCommand struct{}
 
-func (SetCommand) Execute(args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
+func (SetCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
+	// TODO(fcasibu): options
+	if len(args) < 2 {
+		return resp.ErrorData("wrong number of arguments for 'set'")
+	}
+
+	// TODO(fcasibu): validate?
+	key, value := args[0], args[1]
+
+	server.Mu.Lock()
+	defer server.Mu.Unlock()
+
+	server.Store[string(key)] = value
+	return resp.Ok
 }
 
 type GetCommand struct{}
 
-func (GetCommand) Execute(args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
+func (GetCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
+	if len(args) < 1 {
+		return resp.ErrorData("wrong number of arguments for 'get'")
+	}
+
+	server.Mu.RLock()
+	defer server.Mu.RUnlock()
+
+	// TODO(fcasibu): wrong value type
+	value, exists := server.Store[string(args[0])]
+	if !exists {
+		return resp.NullBulkString
+	}
+
+	return resp.BulkStringData(value)
 }
 
 type DelCommand struct{}
 
-func (DelCommand) Execute(args [][]byte) resp.RespValue {
+func (DelCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type SelectCommand struct{}
 
-func (SelectCommand) Execute(args [][]byte) resp.RespValue {
+func (SelectCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type QuitCommand struct{}
 
-func (QuitCommand) Execute(args [][]byte) resp.RespValue {
+func (QuitCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type ExistsCommand struct{}
 
-func (ExistsCommand) Execute(args [][]byte) resp.RespValue {
+func (ExistsCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
