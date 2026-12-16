@@ -2,52 +2,57 @@ package resp
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"strconv"
 )
 
 var (
-	CRLF           = []byte("\r\n")
-	Ok             = []byte("+OK\r\n")
-	NullBulkString = []byte("$-1\r\n")
-	NullArray      = []byte("*-1\r\n")
+	CRLF           = RespValue("\r\n")
+	Ok             = RespValue("+OK\r\n")
+	NullBulkString = RespValue("$-1\r\n")
+	NullArray      = RespValue("*-1\r\n")
 
 	ErrUnknownCommand  = errors.New("mini-redis: unknown command")
 	ErrSyntaxError     = errors.New("mini-redis: syntax error")
 	ErrInvalidArgCount = errors.New("mini-redis: invalid argument count")
 )
 
-func SimpleStringData(value string) ([]byte, error) {
+type RespValue []byte
+
+func SimpleStringData(value string) RespValue {
 	return Write([]byte{'+'}, []byte(value))
 }
 
-func ErrorData(value string) ([]byte, error) {
+func ErrorData(value string) RespValue {
 	return Write([]byte{'-'}, []byte("ERR "), []byte(value))
 }
 
-func IntegerData(value int) ([]byte, error) {
+func IntegerData(value int) RespValue {
 	return Write([]byte{':'}, []byte(strconv.Itoa(value)))
 }
 
-func BulkStringData(value []byte) ([]byte, error) {
+func BulkStringData(value []byte) RespValue {
 	return Write([]byte{'$'}, []byte(strconv.Itoa(len(value))), CRLF, value)
 }
 
-func ArrayData(count []byte, elements [][]byte) ([]byte, error) {
-	buf, err := Write([]byte{'*'}, count, CRLF)
-	if err != nil {
-		return nil, err
-	}
+func ArrayData(elements [][]byte) RespValue {
+	header := Write([]byte{'*'}, []byte(strconv.Itoa(len(elements))))
 
+	n := len(header)
 	for _, e := range elements {
-		buf, err = Write(buf, e)
+		n += len(e)
 	}
 
-	return buf, err
+	buf := make(RespValue, 0, n)
+	buf = append(buf, header...)
+	for _, e := range elements {
+		buf = append(buf, e...)
+	}
+
+	return buf
 }
 
-func Write(values ...[]byte) []byte {
+func Write(values ...[]byte) RespValue {
 	n := len(CRLF)
 	for _, v := range values {
 		n += len(v)

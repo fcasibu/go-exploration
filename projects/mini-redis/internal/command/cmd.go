@@ -14,10 +14,10 @@ var commands = map[string]Command{
 }
 
 type Command interface {
-	Execute(args [][]byte) ([]byte, error)
+	Execute(args [][]byte) resp.RespValue
 }
 
-func Dispatch(r *bufio.Reader) ([]byte, error) {
+func Dispatch(r *bufio.Reader) (resp.RespValue, error) {
 	values, err := parser.ParseArray(r)
 	if err != nil {
 		return nil, err
@@ -33,12 +33,12 @@ func Dispatch(r *bufio.Reader) ([]byte, error) {
 		return nil, resp.ErrUnknownCommand
 	}
 
-	return cmd.Execute(values[1:])
+	return cmd.Execute(values[1:]), nil
 }
 
 type PingCommand struct{}
 
-func (PingCommand) Execute(args [][]byte) ([]byte, error) {
+func (PingCommand) Execute(args [][]byte) resp.RespValue {
 	if len(args) != 0 {
 		return resp.ErrorData("wrong number of arguments for 'ping'")
 	}
@@ -48,7 +48,7 @@ func (PingCommand) Execute(args [][]byte) ([]byte, error) {
 
 type EchoCommand struct{}
 
-func (EchoCommand) Execute(args [][]byte) ([]byte, error) {
+func (EchoCommand) Execute(args [][]byte) resp.RespValue {
 	if len(args) != 1 {
 		return resp.ErrorData("wrong number of arugments for 'echo'")
 	}
@@ -58,36 +58,36 @@ func (EchoCommand) Execute(args [][]byte) ([]byte, error) {
 
 type SetCommand struct{}
 
-func (SetCommand) Execute(args [][]byte) ([]byte, error) {
+func (SetCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type GetCommand struct{}
 
-func (GetCommand) Execute(args [][]byte) ([]byte, error) {
+func (GetCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type DelCommand struct{}
 
-func (DelCommand) Execute(args [][]byte) ([]byte, error) {
+func (DelCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type SelectCommand struct{}
 
-func (SelectCommand) Execute(args [][]byte) ([]byte, error) {
+func (SelectCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type QuitCommand struct{}
 
-func (QuitCommand) Execute(args [][]byte) ([]byte, error) {
+func (QuitCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
 
 type ExistsCommand struct{}
 
-func (ExistsCommand) Execute(args [][]byte) ([]byte, error) {
+func (ExistsCommand) Execute(args [][]byte) resp.RespValue {
 	panic(utils.Todo("not yet implemented"))
 }
