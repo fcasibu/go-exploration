@@ -26,9 +26,8 @@ func Dispatch(r *bufio.Reader) (resp.RespValue, error) {
 		return nil, resp.ErrSyntaxError
 	}
 
-	// TODO(fcasibu): case-insensitive?
 	command := values[0]
-	cmd, exists := commands[string(command)]
+	cmd, exists := commands[strings.ToUpper(string(command))]
 	if !exists {
 		return nil, resp.ErrUnknownCommand
 	}
