@@ -4,7 +4,7 @@ vet:
 	go vet ./...
 
 fmt:
-	gofumpt -w -l .
+	go tool gofumpt -w -l .
 
 build:
 	go build -o ./bin/mini-redis-server ./cmd/server
