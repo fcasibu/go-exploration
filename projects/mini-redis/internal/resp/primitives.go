@@ -47,24 +47,19 @@ func ArrayData(count []byte, elements [][]byte) ([]byte, error) {
 	return buf, err
 }
 
-func Write(values ...[]byte) ([]byte, error) {
-	// TODO(fcasibu): is this the correct way?
-	buffer := bytes.NewBuffer([]byte{})
-
+func Write(values ...[]byte) []byte {
+	n := len(CRLF)
 	for _, v := range values {
-		// TODO(fcasibu): do we care if there is no value?
-		_, err := buffer.Write(v)
-		if err != nil {
-			return nil, err
-		}
+		n += len(v)
 	}
 
-	_, err := buffer.Write(CRLF)
-	if err != nil {
-		return nil, err
+	buf := make([]byte, 0, n)
+	for _, v := range values {
+		buf = append(buf, v...)
 	}
+	buf = append(buf, CRLF...)
 
-	return buffer.Bytes(), nil
+	return buf
 }
 
 func ExpectByte(r *bufio.Reader, want byte) error {
