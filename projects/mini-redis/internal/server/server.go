@@ -13,21 +13,18 @@ type Config struct {
 
 type Server struct {
 	// TODO(fcasibu): logger
+	Addr *net.TCPAddr
 	// TODO(fcasibu): concurrent requests to differnet keys?
 	Mu sync.RWMutex
 	// TODO(fcasibu): is this the correct way?
 	Store map[string][]byte
-	Addr  *net.TCPAddr
-
-	CloseConn func()
 }
 
 func New(config Config) (*Server, error) {
 	// TODO(fcasibu): validate config
 	s := &Server{
-		Store:     make(map[string][]byte),
-		Addr:      &config.Addr,
-		CloseConn: func() {},
+		Store: make(map[string][]byte),
+		Addr:  &config.Addr,
 	}
 
 	return s, nil
@@ -38,9 +35,7 @@ func (s *Server) ListenAndServe(cb func(*Server, net.Conn)) error {
 	if err != nil {
 		return err
 	}
-
-	s.CloseConn = func() { err = errors.Join(err, listener.Close()) }
-	defer func() { err = errors.Join(err, listener.Close()) }()
+	defer listener.Close()
 
 	for {
 		conn, err := listener.Accept()
@@ -48,7 +43,6 @@ func (s *Server) ListenAndServe(cb func(*Server, net.Conn)) error {
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}
-
 			return err
 		}
 

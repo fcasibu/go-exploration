@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"errors"
+	"io"
 	"net"
 
 	"miniredis/internal/command"
@@ -21,17 +23,25 @@ func main() {
 }
 
 func handleConnection(server *server.Server, conn net.Conn) {
-	// TODO(fcasibu): handle errors
 	defer conn.Close()
 
 	reader := bufio.NewReader(conn)
-	output, err := command.Dispatch(server, reader)
-	if err != nil {
-		panic(err)
-	}
+	for {
+		output, closeConn, err := command.Dispatch(server, reader)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return
+			}
 
-	_, err = conn.Write(output)
-	if err != nil {
-		panic(err)
+			return
+		}
+
+		if _, err := conn.Write(output); err != nil {
+			return
+		}
+
+		if closeConn {
+			return
+		}
 	}
 }
