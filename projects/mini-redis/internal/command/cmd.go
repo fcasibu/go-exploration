@@ -17,6 +17,7 @@ var commands = map[string]Command{
 	"ECHO": EchoCommand{},
 	"SET":  SetCommand{},
 	"GET":  GetCommand{},
+	"DEL":  DelCommand{},
 }
 
 type Command interface {
@@ -106,7 +107,25 @@ func (GetCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 type DelCommand struct{}
 
 func (DelCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
+	if len(args) < 1 {
+		return resp.ErrorData("wrong number of arguments for 'set'")
+	}
+
+	server.Mu.Lock()
+	defer server.Mu.Unlock()
+	count := 0
+
+	for _, key := range args {
+		key := string(key)
+		if _, exists := server.Store[key]; !exists {
+			continue
+		}
+
+		delete(server.Store, key)
+		count += 1
+	}
+
+	return resp.IntegerData(count)
 }
 
 type SelectCommand struct{}
