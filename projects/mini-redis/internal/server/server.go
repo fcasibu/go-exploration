@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net"
 	"sync"
 )
@@ -17,13 +18,16 @@ type Server struct {
 	// TODO(fcasibu): is this the correct way?
 	Store map[string][]byte
 	Addr  *net.TCPAddr
+
+	CloseConn func()
 }
 
 func New(config Config) (*Server, error) {
 	// TODO(fcasibu): validate config
 	s := &Server{
-		Store: make(map[string][]byte),
-		Addr:  &config.Addr,
+		Store:     make(map[string][]byte),
+		Addr:      &config.Addr,
+		CloseConn: func() {},
 	}
 
 	return s, nil
@@ -34,11 +38,17 @@ func (s *Server) ListenAndServe(cb func(*Server, net.Conn)) error {
 	if err != nil {
 		return err
 	}
-	defer listener.Close()
+
+	s.CloseConn = func() { err = errors.Join(err, listener.Close()) }
+	defer func() { err = errors.Join(err, listener.Close()) }()
 
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return nil
+			}
+
 			return err
 		}
 

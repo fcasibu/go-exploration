@@ -9,15 +9,16 @@ import (
 	"miniredis/internal/parser"
 	"miniredis/internal/resp"
 	"miniredis/internal/server"
-	"miniredis/internal/utils"
 )
 
 var commands = map[string]Command{
-	"PING": PingCommand{},
-	"ECHO": EchoCommand{},
-	"SET":  SetCommand{},
-	"GET":  GetCommand{},
-	"DEL":  DelCommand{},
+	"PING":   PingCommand{},
+	"ECHO":   EchoCommand{},
+	"SET":    SetCommand{},
+	"GET":    GetCommand{},
+	"DEL":    DelCommand{},
+	"QUIT":   QuitCommand{},
+	"EXISTS": ExistsCommand{},
 }
 
 type Command interface {
@@ -108,7 +109,7 @@ type DelCommand struct{}
 
 func (DelCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	if len(args) < 1 {
-		return resp.ErrorData("wrong number of arguments for 'set'")
+		return resp.ErrorData("wrong number of arguments for 'del'")
 	}
 
 	server.Mu.Lock()
@@ -128,20 +129,32 @@ func (DelCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
 	return resp.IntegerData(count)
 }
 
-type SelectCommand struct{}
-
-func (SelectCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
-}
-
 type QuitCommand struct{}
 
 func (QuitCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
+	server.CloseConn()
+	return resp.Ok
 }
 
 type ExistsCommand struct{}
 
 func (ExistsCommand) Execute(server *server.Server, args [][]byte) resp.RespValue {
-	panic(utils.Todo("not yet implemented"))
+	if len(args) < 1 {
+		return resp.ErrorData("wrong number of arguments for 'exists'")
+	}
+
+	server.Mu.RLock()
+	defer server.Mu.RUnlock()
+	count := 0
+
+	for _, key := range args {
+		key := string(key)
+		if _, exists := server.Store[key]; !exists {
+			continue
+		}
+
+		count += 1
+	}
+
+	return resp.IntegerData(count)
 }
