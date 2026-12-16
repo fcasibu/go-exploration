@@ -12,9 +12,7 @@ var (
 	NullBulkString = RespValue("$-1\r\n")
 	NullArray      = RespValue("*-1\r\n")
 
-	ErrUnknownCommand  = errors.New("mini-redis: unknown command")
-	ErrSyntaxError     = errors.New("mini-redis: syntax error")
-	ErrInvalidArgCount = errors.New("mini-redis: invalid argument count")
+	ErrSyntaxError = errors.New("mini-redis: syntax error")
 )
 
 type RespValue []byte

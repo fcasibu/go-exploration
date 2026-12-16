@@ -2,6 +2,9 @@ package command
 
 import (
 	"bufio"
+	"errors"
+	"fmt"
+	"strings"
 
 	"miniredis/internal/parser"
 	"miniredis/internal/resp"
@@ -20,16 +23,21 @@ type Command interface {
 func Dispatch(r *bufio.Reader) (resp.RespValue, error) {
 	values, err := parser.ParseArray(r)
 	if err != nil {
+		if errors.Is(err, resp.ErrSyntaxError) {
+			return resp.ErrorData("syntax error"), nil
+		}
+
 		return nil, err
 	}
+
 	if len(values) == 0 {
-		return nil, resp.ErrSyntaxError
+		return resp.ErrorData("syntax error"), nil
 	}
 
 	command := values[0]
 	cmd, exists := commands[strings.ToUpper(string(command))]
 	if !exists {
-		return nil, resp.ErrUnknownCommand
+		return resp.ErrorData(fmt.Sprintf("unknown command '%s'", string(command))), nil
 	}
 
 	return cmd.Execute(values[1:]), nil

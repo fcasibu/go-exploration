@@ -2,12 +2,10 @@ package main
 
 import (
 	"bufio"
-	"errors"
 	"net"
 	"sync"
 
 	"miniredis/internal/command"
-	"miniredis/internal/resp"
 	"miniredis/internal/utils"
 )
 
@@ -76,12 +74,7 @@ func handleConnection(conn net.Conn) {
 	reader := bufio.NewReader(conn)
 	output, err := command.Dispatch(reader)
 	if err != nil {
-		switch {
-		case errors.Is(err, resp.ErrInvalidArgCount), errors.Is(err, resp.ErrUnknownCommand), errors.Is(err, resp.ErrSyntaxError):
-			return
-		default:
-			panic(err)
-		}
+		panic(err)
 	}
 
 	_, err = conn.Write(output)
